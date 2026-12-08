@@ -175,6 +175,19 @@ struct Params {
     int nASERTReanchorHeight = 0;
     std::optional<ASERTAnchor> asertAnchorParams2;
 
+    // Rolling anchor: once active height reaches nASERTRollingHeight, the ASERT anchor is no longer a
+    // fixed historical point -- it is recomputed every block as the ancestor nASERTRollingWindow blocks
+    // behind the current tip (using THAT block's own real nHeight/nBits/parent-time as anchorParams).
+    // This bounds how long any single slow/fast stretch can keep distorting the schedule: with a fixed
+    // (eternal) anchor, a backlog built up early in the chain's life can keep suppressing/inflating
+    // difficulty indefinitely even once real hashrate has long since changed (confirmed happening on
+    // PoolPayCoin 2026-12-07: a ~5 day cumulative deficit from slow early mining kept bits pinned at
+    // powLimit despite recent blocks running ~2x faster than target). A rolling anchor lets old history
+    // naturally age out after nASERTRollingWindow blocks instead of needing a manual re-anchor (which is
+    // itself a risky consensus change, see PoolPayCoin's own nASERTReanchorHeight incident history).
+    int nASERTRollingHeight = 0;
+    int nASERTRollingWindow = 0;
+
     // !SCASH END
 };
 

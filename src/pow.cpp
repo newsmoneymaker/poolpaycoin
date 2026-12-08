@@ -284,6 +284,22 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
     // Use ASERT DAA if activated, otherwise use legacy Bitcoin DAA
     if (params.asertAnchorParams) {
         if (pindexLast->nHeight + 1 >= params.nASERTActivationHeight) {
+            // Rolling anchor (checked first, highest-numbered gate): once active, the anchor is no
+            // longer a fixed historical point -- it is the real ancestor nASERTRollingWindow blocks
+            // behind the tip, recomputed every block. Bounds how long any one slow/fast stretch can
+            // keep distorting the schedule -- see the field comment in consensus/params.h.
+            if (params.nASERTRollingHeight && pindexLast->nHeight + 1 >= params.nASERTRollingHeight) {
+                int nAnchorHeight = pindexLast->nHeight - params.nASERTRollingWindow;
+                // Never roll the anchor back below the static anchor's own height -- that history
+                // predates the window concept and its nBits aren't meaningful as a rolling reference.
+                int nFloorHeight = params.asertAnchorParams2 ? params.asertAnchorParams2->nHeight : params.asertAnchorParams->nHeight;
+                if (nAnchorHeight < nFloorHeight) nAnchorHeight = nFloorHeight;
+                const CBlockIndex* pAnchor = pindexLast->GetAncestor(nAnchorHeight);
+                assert(pAnchor != nullptr);
+                const int64_t nAnchorPrevTime = pAnchor->pprev ? pAnchor->pprev->GetBlockTime() : pAnchor->GetBlockTime();
+                const Consensus::Params::ASERTAnchor dynAnchor{pAnchor->nHeight, pAnchor->nBits, nAnchorPrevTime};
+                return GetNextASERTWorkRequired(pindexLast, pblock, params, dynAnchor);
+            }
             // Height-gated re-anchor: below nASERTReanchorHeight, every already-connected historical
             // block keeps using the ORIGINAL anchor it was actually validated against (required so a
             // full reindex replays the exact same history); at/after it, the new anchor applies.

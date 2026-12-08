@@ -643,6 +643,21 @@ public:
             1793836396,   // block 187's (anchor's parent) real timestamp
         };
 
+        // Rolling anchor, added 2026-12-07: the eternal anchor above accumulated a ~5-day cumulative
+        // schedule deficit over ~20,000 blocks (chain averaged slower than target for most of its life),
+        // which kept bits pinned at powLimit for 200+ blocks even once real hashrate picked up to ~2x
+        // target speed -- defeating the whole point of a short 2h half-life (fast reaction to hashrate
+        // changes). Fix: above this gate, the anchor is recomputed every block as the real ancestor
+        // nASERTRollingWindow blocks back, so old history ages out instead of distorting the schedule
+        // forever. Gate set to a height NOT YET REACHED at commit time (20272 + ~150 blocks of buffer)
+        // -- unlike the two anchors above (which retroactively matched already-mined history), this is a
+        // forward-looking consensus rule change: any node still on the old binary will reject blocks
+        // mined under the new rolling rule as bad-diffbits once this height is crossed, so it must be
+        // deployed (and announced, if any independent node operators exist) well before it's reached.
+        // See ppc-asert-unbounded-debt-design-issue.md.
+        consensus.nASERTRollingHeight = 20766;
+        consensus.nASERTRollingWindow = 1500; // ~25 half-lives at nASERTHalfLife=2h -- bounded "memory"
+
         /**
          * The message start string is designed to be unlikely to occur in normal data.
          * Freshly generated for this chain (openssl rand -hex 4, 2026-11-03) -- NOT scash's or any other
