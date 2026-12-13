@@ -160,7 +160,26 @@ static uint32_t GetNextWTEMAWorkRequired(const CBlockIndex *pindexPrev,
     const int64_t nSpacing = params.nPowTargetSpacing;
     const int64_t N = params.nWTEMAHalfLifeN;
 
-    int64_t actualInterval = pblock->GetBlockTime() - pindexPrev->GetBlockTime();
+    // actualInterval must depend ONLY on already-confirmed ancestor blocks (pindexPrev and its own
+    // parent), never on pblock's own candidate time -- same discipline ASERT already uses above
+    // (nTimeDiff is to anchorParams.nPrevBlockTime, never to pblock). getblocktemplate caches its
+    // block template across repeated RPC polls and calls UpdateTime() on every single poll, which
+    // bumps pblock->nTime forward to "now" but does NOT recompute nBits (that only happens when
+    // fPowAllowMinDifficultyBlocks, a testnet-only flag, false on this chain) -- so nBits goes stale
+    // relative to the ever-advancing nTime the instant more than one poll happens, and the pool's own
+    // submitted block (built from that stale template) fails ContextualCheckBlockHeader's
+    // GetNextWorkRequired recompute with "bad-diffbits" as soon as any real mining time elapses.
+    // Real incident 2026-12-13: broke the very first block after the WTEMA gate (height 24332), 100%
+    // reproducible, stalled the pool for hours. Block 24331 itself (== nWTEMAHeight) was already mined
+    // and accepted under the old candidate-time formula before this was found -- keep computing that
+    // one height exactly as before so a fresh sync still accepts it; every height after it uses the
+    // fixed ancestor-only interval.
+    int64_t actualInterval;
+    if (pindexPrev->nHeight + 1 == params.nWTEMAHeight || pindexPrev->pprev == nullptr) {
+        actualInterval = pblock->GetBlockTime() - pindexPrev->GetBlockTime();
+    } else {
+        actualInterval = pindexPrev->GetBlockTime() - pindexPrev->pprev->GetBlockTime();
+    }
     // Guard against a non-increasing/garbage timestamp producing a zero or negative interval --
     // treat it as "right on schedule" rather than letting it swing the target to zero or negative.
     if (actualInterval < 1) actualInterval = 1;
