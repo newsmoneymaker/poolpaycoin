@@ -656,7 +656,23 @@ public:
         // deployed (and announced, if any independent node operators exist) well before it's reached.
         // See ppc-asert-unbounded-debt-design-issue.md.
         consensus.nASERTRollingHeight = 20766;
-        consensus.nASERTRollingWindow = 1500; // ~25 half-lives at nASERTHalfLife=2h -- bounded "memory"
+        consensus.nASERTRollingWindow = 1500; // ~25 half-lives at nASERTHalfLife=2h
+
+        // WTEMA, added 2026-12-13: the rolling anchor above re-injects whatever bits value existed at
+        // the single historical block it snapshots as its reference -- if THAT block's own bits were
+        // already distorted (as happened at the rolling anchor's own activation height, 20766, where
+        // bits jumped ~17x in one block during the cutover), the distortion echoes forward every
+        // nASERTRollingWindow blocks forever (confirmed: real echoes at 22270 and 23770, each lasting
+        // ~100-150 blocks to settle, no decay between repetitions). WTEMA has no anchor/snapshot at
+        // all -- target is a pure per-block function of the parent's own target, so nothing can ever
+        // be re-injected later. N=87 matches nASERTHalfLife's ~2h/60-block reaction speed (half_life
+        // blocks ~= N*ln(2)), verified by simulating real historical block intervals before picking
+        // it. Gate set ~500 blocks ahead of the real tip at commit time (23831) -- about 45h of buffer
+        // at this chain's recent ~324s/block real pace, comfortably more lead time than the 2026-11-05
+        // reanchor incident had (that one assumed zero buffer and got bitten by a ~19h commit-to-
+        // restart gap). See ppc-asert-unbounded-debt-design-issue.md.
+        consensus.nWTEMAHeight = 24331;
+        consensus.nWTEMAHalfLifeN = 87;
 
         /**
          * The message start string is designed to be unlikely to occur in normal data.

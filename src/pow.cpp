@@ -139,6 +139,41 @@ static uint32_t GetNextASERTWorkRequired(const CBlockIndex *pindexPrev,
     return nextTarget.GetCompact();
 }
 
+// WTEMA (weighted target exponential moving average) retarget -- see the field comment on
+// Consensus::Params::nWTEMAHeight for why this replaced the rolling-anchor ASERT variant. Each
+// block's target is a pure function of the PARENT's own already-computed target plus the single
+// most recent real inter-block interval: no anchor, no snapshot, nothing to echo later. Any one
+// block's influence on future targets decays geometrically by (N-1)/N every subsequent block.
+static uint32_t GetNextWTEMAWorkRequired(const CBlockIndex *pindexPrev,
+                                         const CBlockHeader *pblock,
+                                         const Consensus::Params &params) noexcept {
+    assert(pindexPrev != nullptr);
+
+    if (params.fPowAllowMinDifficultyBlocks &&
+        (pblock->GetBlockTime() >
+         pindexPrev->GetBlockTime() + 2 * params.nPowTargetSpacing)) {
+        return UintToArith256(params.powLimit).GetCompact();
+    }
+
+    const arith_uint256 powLimit = UintToArith256(params.powLimit);
+    const arith_uint256 prevTarget = arith_uint256().SetCompact(pindexPrev->nBits);
+    const int64_t nSpacing = params.nPowTargetSpacing;
+    const int64_t N = params.nWTEMAHalfLifeN;
+
+    int64_t actualInterval = pblock->GetBlockTime() - pindexPrev->GetBlockTime();
+    // Guard against a non-increasing/garbage timestamp producing a zero or negative interval --
+    // treat it as "right on schedule" rather than letting it swing the target to zero or negative.
+    if (actualInterval < 1) actualInterval = 1;
+
+    arith_uint256 nextTarget = prevTarget * arith_uint256((N - 1) * nSpacing + actualInterval);
+    nextTarget /= arith_uint256(N * nSpacing);
+
+    if (nextTarget == 0) nextTarget = arith_uint256(1);
+    if (nextTarget > powLimit) nextTarget = powLimit;
+
+    return nextTarget.GetCompact();
+}
+
 uint32_t GetNextASERTWorkRequired(const CBlockIndex *pindexPrev,
                                   const CBlockHeader *pblock,
                                   const Consensus::Params &params,
@@ -284,8 +319,13 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
     // Use ASERT DAA if activated, otherwise use legacy Bitcoin DAA
     if (params.asertAnchorParams) {
         if (pindexLast->nHeight + 1 >= params.nASERTActivationHeight) {
-            // Rolling anchor (checked first, highest-numbered gate): once active, the anchor is no
-            // longer a fixed historical point -- it is the real ancestor nASERTRollingWindow blocks
+            // WTEMA (checked first, highest-numbered gate): supersedes the rolling anchor below --
+            // see the field comment on nWTEMAHeight in consensus/params.h for why.
+            if (params.nWTEMAHeight && pindexLast->nHeight + 1 >= params.nWTEMAHeight) {
+                return GetNextWTEMAWorkRequired(pindexLast, pblock, params);
+            }
+            // Rolling anchor (checked next, now superseded by WTEMA above once that gate is reached):
+            // once active, the anchor is no longer a fixed historical point -- it is the real ancestor nASERTRollingWindow blocks
             // behind the tip, recomputed every block. Bounds how long any one slow/fast stretch can
             // keep distorting the schedule -- see the field comment in consensus/params.h.
             if (params.nASERTRollingHeight && pindexLast->nHeight + 1 >= params.nASERTRollingHeight) {

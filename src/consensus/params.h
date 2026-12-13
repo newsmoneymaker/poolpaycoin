@@ -188,6 +188,29 @@ struct Params {
     int nASERTRollingHeight = 0;
     int nASERTRollingWindow = 0;
 
+    // WTEMA (weighted target exponential moving average) retarget: once active height reaches
+    // nWTEMAHeight, difficulty adjustment switches from ASERT (rolling or eternal) to a simple
+    // per-block EMA: newTarget = prevTarget * ((N-1)*spacing + actualInterval) / (N*spacing).
+    // Replaces the rolling anchor above -- that fix bounded memory with a HARD cutoff (anchor =
+    // ancestor exactly nASERTRollingWindow blocks back, using that one block's own real nBits as a
+    // snapshot reference), which turned out to re-inject whatever distortion existed AT that single
+    // historical block every time the window slid past it again, causing the same distortion to echo
+    // forward every nASERTRollingWindow blocks indefinitely (confirmed on PoolPayCoin 2026-12-12: a
+    // one-time gate-transition jump at the rolling anchor's own activation height re-appeared as a
+    // ~6-7x difficulty spike, each lasting ~100-150 blocks to settle, exactly nASERTRollingWindow
+    // blocks apart, with no sign of decay between repetitions). WTEMA has no anchor point and no
+    // snapshot value at all -- each block's target is computed purely from the immediately preceding
+    // block's own already-computed target plus the single most recent real inter-block interval, so
+    // any one block's influence decays away geometrically (by a factor of (N-1)/N per subsequent
+    // block) rather than being held at full weight forever (the original nASERTHalfLife problem) or
+    // being snapshotted and replayed later (the rolling-anchor problem). N is chosen so this decay
+    // rate matches nASERTHalfLife's intended ~2h reaction time: half_life_blocks ≈ N * ln(2), so for a
+    // 60-block (2h at 120s spacing) half-life, N ≈ 60/0.693 ≈ 87 -- verified by simulating real
+    // historical block intervals against candidate N values before picking 87, see
+    // ppc-asert-unbounded-debt-design-issue.md's follow-up note.
+    int nWTEMAHeight = 0;
+    int nWTEMAHalfLifeN = 0;
+
     // !SCASH END
 };
 
