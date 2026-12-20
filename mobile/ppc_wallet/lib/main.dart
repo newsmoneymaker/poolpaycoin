@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'about_screen.dart';
 import 'account/my_account_screen.dart';
 import 'buy/buy_ppc_screen.dart';
+import 'config/build_flavor.dart';
 import 'news_screen.dart';
 import 'l10n/app_locale.dart';
 import 'l10n/lang_switcher.dart';
@@ -426,17 +427,19 @@ class _WalletHomeState extends State<WalletHome> {
                 label: Text(t('sellPpc')),
               ),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => MiningScreen(wallet: _wallet!)),
+            if (kMiningEnabled) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => MiningScreen(wallet: _wallet!)),
+                  ),
+                  icon: const Icon(Icons.bolt),
+                  label: Text(t('minePpc')),
                 ),
-                icon: const Icon(Icons.bolt),
-                label: Text(t('minePpc')),
               ),
-            ),
+            ],
             const SizedBox(height: 20),
             Wrap(
               alignment: WrapAlignment.center,

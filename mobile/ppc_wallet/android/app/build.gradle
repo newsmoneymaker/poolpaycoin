@@ -47,6 +47,23 @@ android {
         }
     }
 
+    // Two distribution variants from one codebase: Google Play Developer Program Policy bans
+    // on-device cryptocurrency mining outright (this is about what may be DISTRIBUTED through
+    // their store, not what a user may run on their own device) -- "play" is the wallet with no
+    // mining code or binary at all (goes to Google Play), "full" keeps mobile mining and is only
+    // ever distributed as a direct APK download from our own site/GitHub. The mining native
+    // binary itself lives under src/full/jniLibs, never src/main/jniLibs, so the "play" APK
+    // genuinely never contains it -- not just a hidden UI screen.
+    flavorDimensions = ["distribution"]
+    productFlavors {
+        full {
+            dimension "distribution"
+        }
+        play {
+            dimension "distribution"
+        }
+    }
+
     signingConfigs {
         if (hasReleaseKeystore) {
             release {

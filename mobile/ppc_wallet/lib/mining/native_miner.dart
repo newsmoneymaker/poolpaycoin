@@ -15,6 +15,11 @@ class NativeMiner {
   NativeMiner._();
 
   static const _channel = MethodChannel('pool-pay.com/native_paths');
+  // Native MiningForegroundService: holds a persistent notification + a partial wake lock while
+  // mining is on, so Android doesn't freeze/kill the app process (and the subprocess running
+  // inside it) when the screen turns off or the app is backgrounded. Only exists in the "full"
+  // build flavor -- on "play", the native side catches the missing class and just returns false.
+  static const _serviceChannel = MethodChannel('pool-pay.com/mining_service');
   static const _poolHost = 'ppc.pool-pay.com';
   // Plain TCP (5400), NOT one of the TLS ports (5401-5403): the Android NDK cross-compile of
   // poolpayminer is built with WITH_TLS=OFF (confirmed in build-android-arm64/CMakeCache.txt),
@@ -93,6 +98,30 @@ class NativeMiner {
       _tailTimer?.cancel();
       _tailTimer = null;
     }));
+    try {
+      await _serviceChannel.invokeMethod<bool>('start');
+    } catch (_) {
+      // Non-fatal: mining still runs, just without the background-survival guarantee.
+    }
+  }
+
+  /// Best-effort; returns true once Android reports the app is exempt from battery
+  /// optimizations. If it returns false, the system settings screen was opened for the user to
+  /// grant it manually -- call [isIgnoringBatteryOptimizations] again afterwards to check.
+  Future<bool> requestIgnoreBatteryOptimizations() async {
+    try {
+      return await _serviceChannel.invokeMethod<bool>('requestIgnoreBatteryOptimizations') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> isIgnoringBatteryOptimizations() async {
+    try {
+      return await _serviceChannel.invokeMethod<bool>('isIgnoringBatteryOptimizations') ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _tailLogFile(File logFile) async {
@@ -143,5 +172,10 @@ class NativeMiner {
     _tailTimer = null;
     lastHashrate = 0;
     donating = false;
+    try {
+      await _serviceChannel.invokeMethod<void>('stop');
+    } catch (_) {
+      // "play" flavor, or the service was never running -- nothing to stop.
+    }
   }
 }

@@ -101,9 +101,14 @@ const Map<String, Map<String, String>> _strings = {
     'ru': 'Грубая оценка на основе вашей скорости относительно всей сети -- реальный результат зависит от удачи.',
   },
   'miningFooterNote': {
-    'en': 'Mines PPC straight to this wallet\'s own address, on pool-pay.com\'s PoolPayCoin pool only. Keeps mining if you go to other screens in the app -- just tap Stop here when you want to end it. Keep the app itself open though -- Android stops background work once you leave it entirely.',
-    'ru': 'Майнит PPC прямо на адрес этого кошелька, только на пул PoolPayCoin на pool-pay.com. Продолжает майнить, даже если вы перейдёте на другие экраны -- чтобы остановить, нажмите Stop здесь. Но само приложение держите открытым -- Android останавливает фоновую работу, если полностью его закрыть.',
+    'en': 'Mines PPC straight to this wallet\'s own address, on pool-pay.com\'s PoolPayCoin pool only. Keeps mining in the background -- other screens, the phone\'s screen off, even after you swipe the app away -- until you tap Stop here. A persistent notification stays up the whole time as a reminder it\'s running.',
+    'ru': 'Майнит PPC прямо на адрес этого кошелька, только на пул PoolPayCoin на pool-pay.com. Продолжает майнить в фоне -- на других экранах, при выключенном экране телефона, даже после свайпа приложения из списка недавних -- пока вы не нажмёте Stop здесь. Пока это работает, висит уведомление-напоминание.',
   },
+  'batteryOptimizationNotice': {
+    'en': 'This phone\'s battery saver may still stop mining in the background. For reliable background mining, exempt this app from battery optimization.',
+    'ru': 'Энергосбережение телефона всё ещё может останавливать майнинг в фоне. Для надёжного фонового майнинга отключите для приложения оптимизацию батареи.',
+  },
+  'batteryOptimizationButton': {'en': 'Allow background mining', 'ru': 'Разрешить фоновый майнинг'},
   'ofWord': {'en': 'of', 'ru': 'из'},
   'openOnPool': {'en': 'Open on the pool', 'ru': 'Открыть на пуле'},
   'donateNotice': {

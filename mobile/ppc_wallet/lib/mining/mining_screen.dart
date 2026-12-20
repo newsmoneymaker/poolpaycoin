@@ -23,7 +23,7 @@ class MiningScreen extends StatefulWidget {
   State<MiningScreen> createState() => _MiningScreenState();
 }
 
-class _MiningScreenState extends State<MiningScreen> {
+class _MiningScreenState extends State<MiningScreen> with WidgetsBindingObserver {
   final _miner = NativeMiner.instance;
   NetworkInfo? _network;
   String? _error;
@@ -37,6 +37,13 @@ class _MiningScreenState extends State<MiningScreen> {
   String? _startError;
   PoolBalance? _poolBalance;
   Timer? _poolBalancePoll;
+  // Without this, Android freezes/kills the mining subprocess as soon as the screen turns off or
+  // the app goes to background (there's a foreground-service+wake-lock keeping it alive, but
+  // manufacturers' own aggressive battery managers on top of stock Android can still ignore
+  // that unless the app is also explicitly exempted from battery optimization). Re-checked
+  // whenever the app resumes, since granting it happens in a system settings screen outside the
+  // app.
+  bool _ignoringBatteryOptimizations = true;
 
   // A typical phone on this algorithm lands somewhere around 500-900 H/s (this session's own
   // observed runs: ~186 H/s on a weak device, ~854 H/s on a better one, both real) -- scaling the
@@ -50,8 +57,10 @@ class _MiningScreenState extends State<MiningScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadNetwork();
     _loadPoolBalance();
+    _checkBatteryOptimization();
     _poolBalancePoll = Timer.periodic(const Duration(seconds: 60), (_) => _loadPoolBalance());
     _hashrateSub = _miner.hashrateStream.listen((hs) => setState(() {
       _hashrate = hs;
@@ -63,6 +72,17 @@ class _MiningScreenState extends State<MiningScreen> {
     _donating = _miner.donating;
     _donateSub = _miner.donateStream.listen((d) => setState(() => _donating = d));
     if (_miner.isRunning && !_gotRealSample) _startFakeRamp();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkBatteryOptimization();
+  }
+
+  Future<void> _checkBatteryOptimization() async {
+    final ok = await _miner.isIgnoringBatteryOptimizations();
+    if (!mounted) return;
+    setState(() { _ignoringBatteryOptimizations = ok; });
   }
 
   Future<void> _loadPoolBalance() async {
@@ -80,6 +100,7 @@ class _MiningScreenState extends State<MiningScreen> {
     // Deliberately does NOT stop/dispose the miner itself -- it's a single app-wide instance
     // meant to keep mining across screens, until the user taps Stop. Only this screen's own
     // stream subscription needs cleaning up.
+    WidgetsBinding.instance.removeObserver(this);
     _hashrateSub?.cancel();
     _donateSub?.cancel();
     _fakeRampTimer?.cancel();
@@ -128,6 +149,9 @@ class _MiningScreenState extends State<MiningScreen> {
       setState(() { _hashrate = 0; _gotRealSample = false; });
       _startFakeRamp();
       unawaited(_applyMinPayout(level));
+      if (!_ignoringBatteryOptimizations) {
+        unawaited(_miner.requestIgnoreBatteryOptimizations().then((_) => _checkBatteryOptimization()));
+      }
     } catch (e) {
       setState(() { _startError = e.toString(); });
     }
@@ -263,6 +287,21 @@ class _MiningScreenState extends State<MiningScreen> {
                       t('donateNotice'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic),
+                    ),
+                  ],
+                  if (_miner.isRunning && !_ignoringBatteryOptimizations) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      t('batteryOptimizationNotice'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12, color: Colors.orange),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await _miner.requestIgnoreBatteryOptimizations();
+                        await _checkBatteryOptimization();
+                      },
+                      child: Text(t('batteryOptimizationButton')),
                     ),
                   ],
                   if (forecast != null) ...[
