@@ -37,6 +37,13 @@ const Map<String, Map<String, String>> _strings = {
   'receive': {'en': 'Receive', 'ru': 'Получить'},
   'send': {'en': 'Send', 'ru': 'Отправить'},
   'minePpc': {'en': 'Mine PPC', 'ru': 'Майнить PPC'},
+  // Shown only on the Play-store build (kShopEnabled/kMiningEnabled false), in place of the
+  // removed buy/shop/mining buttons -- deliberately vague wording (no "mining"/"buy"/"shop"
+  // words) so it doesn't itself read as advertising the very features Google Play banned.
+  'extendedVersionNote': {
+    'en': 'An extended version with more features is available on GitHub.',
+    'ru': 'Расширенная версия с дополнительными возможностями доступна на GitHub.',
+  },
   'buyPpc': {'en': 'Buy PPC', 'ru': 'Купить PPC'},
   'buyPpcTitle': {'en': 'Buy PPC with SOL or USDT', 'ru': 'Купить PPC за SOL или USDT'},
   'buyPpcAmountUsd': {'en': 'Amount (USD)', 'ru': 'Сумма (USD)'},

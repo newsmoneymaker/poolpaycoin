@@ -313,13 +313,14 @@ class _WalletHomeState extends State<WalletHome> {
       appBar: AppBar(
         title: Text(t('appTitle')),
         actions: [
-          IconButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => MyAccountScreen(wallet: _wallet!)),
+          if (kShopEnabled)
+            IconButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => MyAccountScreen(wallet: _wallet!)),
+              ),
+              icon: const Icon(Icons.account_circle),
+              tooltip: t('myAccount'),
             ),
-            icon: const Icon(Icons.account_circle),
-            tooltip: t('myAccount'),
-          ),
           IconButton(onPressed: _showRecoveryPhrase, icon: const Icon(Icons.key), tooltip: t('showRecoveryPhrase')),
           IconButton(
             onPressed: () => Navigator.of(context).push(
@@ -405,28 +406,30 @@ class _WalletHomeState extends State<WalletHome> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => BuyPpcScreen(wallet: _wallet!)),
+            if (kShopEnabled) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => BuyPpcScreen(wallet: _wallet!)),
+                  ),
+                  icon: const Icon(Icons.shopping_cart),
+                  label: Text(t('buyPpc')),
                 ),
-                icon: const Icon(Icons.shopping_cart),
-                label: Text(t('buyPpc')),
               ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => SellPpcScreen(wallet: _wallet!)),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => SellPpcScreen(wallet: _wallet!)),
+                  ),
+                  icon: const Icon(Icons.storefront),
+                  label: Text(t('sellPpc')),
                 ),
-                icon: const Icon(Icons.storefront),
-                label: Text(t('sellPpc')),
               ),
-            ),
+            ],
             if (kMiningEnabled) ...[
               const SizedBox(height: 8),
               SizedBox(
@@ -438,6 +441,17 @@ class _WalletHomeState extends State<WalletHome> {
                   icon: const Icon(Icons.bolt),
                   label: Text(t('minePpc')),
                 ),
+              ),
+            ],
+            if (!kShopEnabled && !kMiningEnabled) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://github.com/newsmoneymaker/poolpaycoin/releases/latest'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: Text(t('extendedVersionNote')),
               ),
             ],
             const SizedBox(height: 20),

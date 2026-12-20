@@ -236,19 +236,22 @@ class _GenerateScreenState extends State<GenerateScreen> {
             const Divider(height: 32),
             Text(t('archive'), style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            ..._archive.map((item) => ListTile(
+            ..._archive.map((item) {
+              final url = fileUrl(item.url);
+              return ListTile(
                   leading: item.kind == 'image'
-                      ? SizedBox(width: 48, height: 48, child: Image.network(item.url, fit: BoxFit.cover))
+                      ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
                       : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
                   title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
                   trailing: IconButton(
                     icon: const Icon(Icons.download),
                     tooltip: t('download'),
-                    onPressed: () => downloadGeneratedFile(context, item.url, item.kind),
+                    onPressed: () => downloadGeneratedFile(context, url, item.kind),
                   ),
-                  onTap: () => launchUrl(Uri.parse(item.url), mode: LaunchMode.externalApplication),
-                )),
+                  onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                );
+            }),
           ],
         ],
       ),

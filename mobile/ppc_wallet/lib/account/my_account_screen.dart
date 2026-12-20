@@ -138,19 +138,22 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                     if (_archive.isEmpty)
                       Text(t('myAccountNoGenerations'), style: const TextStyle(color: Colors.grey))
                     else
-                      ..._archive.map((item) => ListTile(
+                      ..._archive.map((item) {
+                        final url = fileUrl(item.url);
+                        return ListTile(
                             leading: item.kind == 'image'
-                                ? SizedBox(width: 48, height: 48, child: Image.network(item.url, fit: BoxFit.cover))
+                                ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
                                 : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
                             title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
                             trailing: IconButton(
                               icon: const Icon(Icons.download),
                               tooltip: t('download'),
-                              onPressed: () => downloadGeneratedFile(context, item.url, item.kind),
+                              onPressed: () => downloadGeneratedFile(context, url, item.kind),
                             ),
-                            onTap: () => launchUrl(Uri.parse(item.url), mode: LaunchMode.externalApplication),
-                          )),
+                            onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                          );
+                      }),
                   ],
                   const Divider(height: 32),
                   Text(t('myAccountSubscription'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
