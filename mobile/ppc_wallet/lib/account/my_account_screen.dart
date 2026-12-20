@@ -81,25 +81,31 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                   if (_nfts == null || _nfts!.isEmpty)
                     Text(t('myAccountNoNfts'), style: const TextStyle(color: Colors.grey))
                   else
-                    GridView.count(
-                      crossAxisCount: 3,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      children: _nfts!.map((o) => Column(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: o.img != null
-                                ? Image.network(o.img!, height: 72, width: 72, fit: BoxFit.cover)
-                                : Container(height: 72, width: 72, color: Colors.grey.shade300),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(o.itemName, style: const TextStyle(fontSize: 11), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          Text(o.status, style: TextStyle(fontSize: 10, color: o.status == 'minted' ? Colors.green : Colors.grey)),
-                        ],
-                      )).toList(),
+                    // Fixed to ~2 rows tall (3 per row) and independently scrollable, instead of a
+                    // shrinkWrap grid that grew this whole page taller with every NFT ever bought.
+                    SizedBox(
+                      height: 220,
+                      child: Scrollbar(
+                        thumbVisibility: true,
+                        child: GridView.count(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          children: _nfts!.map((o) => Column(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: o.img != null
+                                    ? Image.network(o.img!, height: 72, width: 72, fit: BoxFit.cover)
+                                    : Container(height: 72, width: 72, color: Colors.grey.shade300),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(o.itemName, style: const TextStyle(fontSize: 11), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(o.status, style: TextStyle(fontSize: 10, color: o.status == 'minted' ? Colors.green : Colors.grey)),
+                            ],
+                          )).toList(),
+                        ),
+                      ),
                     ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
@@ -138,22 +144,34 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                     if (_archive.isEmpty)
                       Text(t('myAccountNoGenerations'), style: const TextStyle(color: Colors.grey))
                     else
-                      ..._archive.map((item) {
-                        final url = fileUrl(item.url);
-                        return ListTile(
-                            leading: item.kind == 'image'
-                                ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
-                                : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
-                            title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.download),
-                              tooltip: t('download'),
-                              onPressed: () => downloadGeneratedFile(context, url, item.kind),
-                            ),
-                            onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-                          );
-                      }),
+                      // Fixed to ~3 rows tall and independently scrollable, instead of appending
+                      // every past generation to this page and growing it taller each time.
+                      SizedBox(
+                        height: 240,
+                        child: Scrollbar(
+                          thumbVisibility: true,
+                          child: ListView.builder(
+                            itemCount: _archive.length,
+                            itemBuilder: (context, i) {
+                              final item = _archive[i];
+                              final url = fileUrl(item.url);
+                              return ListTile(
+                                  leading: item.kind == 'image'
+                                      ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
+                                      : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
+                                  title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
+                                  trailing: IconButton(
+                                    icon: const Icon(Icons.download),
+                                    tooltip: t('download'),
+                                    onPressed: () => downloadGeneratedFile(context, url, item.kind),
+                                  ),
+                                  onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                                );
+                            },
+                          ),
+                        ),
+                      ),
                   ],
                   const Divider(height: 32),
                   Text(t('myAccountSubscription'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),

@@ -41,6 +41,23 @@ String formatCoinAmount(BigInt atomic) {
   return s;
 }
 
+/// Like [formatCoinAmount], but caps the fractional part at 4 digits for the big headline
+/// balance figure (truncated, not rounded, so this never displays more than the real balance).
+/// Other amounts (fees, send confirmations, history rows) keep full precision via
+/// [formatCoinAmount] -- only the main balance readout is this short.
+String formatCoinAmountShort(BigInt atomic) {
+  var s = atomicToCoin(atomic);
+  final dot = s.indexOf('.');
+  if (dot != -1 && s.length > dot + 5) {
+    s = s.substring(0, dot + 5);
+  }
+  if (s.contains('.')) {
+    s = s.replaceFirst(RegExp(r'0+$'), '');
+    s = s.replaceFirst(RegExp(r'\.$'), '');
+  }
+  return s;
+}
+
 class WalletApi {
   static Future<({BigInt balance, List<Utxo> utxos, int tipHeight})> fetchUtxos(String address) async {
     final res = await http.get(Uri.parse('$_baseUrl/utxos?address=$address')).timeout(const Duration(seconds: 30));

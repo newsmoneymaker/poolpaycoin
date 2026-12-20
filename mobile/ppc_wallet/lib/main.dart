@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:coinlib/coinlib.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'about_screen.dart';
@@ -96,10 +97,13 @@ class _WalletHomeState extends State<WalletHome> {
   Timer? _pollTimer;
   final Set<String> _seenTxKeys = {};
   bool _historySeeded = false;
+  static const _balanceHiddenPrefKey = 'ppc_wallet_balance_hidden';
+  bool _balanceHidden = false;
 
   @override
   void initState() {
     super.initState();
+    _loadBalanceHidden();
     _bootstrap();
     _loadNetwork();
     // Periodic background check so a payout that lands while the app is just sitting open --
@@ -162,6 +166,19 @@ class _WalletHomeState extends State<WalletHome> {
     } catch (_) {
       // transient network error -- next tick retries, no need to surface a spinner/error for this
     }
+  }
+
+  Future<void> _loadBalanceHidden() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hidden = prefs.getBool(_balanceHiddenPrefKey) ?? false;
+    if (!mounted) return;
+    setState(() { _balanceHidden = hidden; });
+  }
+
+  Future<void> _toggleBalanceHidden() async {
+    setState(() { _balanceHidden = !_balanceHidden; });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_balanceHiddenPrefKey, _balanceHidden);
   }
 
   Future<void> _loadNetwork() async {
@@ -347,9 +364,21 @@ class _WalletHomeState extends State<WalletHome> {
                     const SizedBox(height: 4),
                     _loading
                         ? const CircularProgressIndicator()
-                        : Text(
-                            '${formatCoinAmount(_balance ?? BigInt.zero)} PPC',
-                            style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _balanceHidden
+                                    ? '-----'
+                                    : '${formatCoinAmountShort(_balance ?? BigInt.zero)} PPC',
+                                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                              ),
+                              IconButton(
+                                onPressed: _toggleBalanceHidden,
+                                icon: Icon(_balanceHidden ? Icons.visibility_off : Icons.visibility, size: 20),
+                                tooltip: t(_balanceHidden ? 'showBalance' : 'hideBalance'),
+                              ),
+                            ],
                           ),
                     if (_error != null) ...[
                       const SizedBox(height: 8),

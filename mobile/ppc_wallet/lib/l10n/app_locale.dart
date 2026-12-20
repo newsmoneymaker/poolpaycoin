@@ -34,6 +34,8 @@ const Map<String, Map<String, String>> _strings = {
   // -- Wallet home --
   'appTitle': {'en': 'PPC Wallet', 'ru': 'Кошелёк PPC'},
   'balance': {'en': 'Balance', 'ru': 'Баланс'},
+  'hideBalance': {'en': 'Hide balance', 'ru': 'Скрыть баланс'},
+  'showBalance': {'en': 'Show balance', 'ru': 'Показать баланс'},
   'receive': {'en': 'Receive', 'ru': 'Получить'},
   'send': {'en': 'Send', 'ru': 'Отправить'},
   'minePpc': {'en': 'Mine PPC', 'ru': 'Майнить PPC'},

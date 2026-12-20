@@ -236,22 +236,34 @@ class _GenerateScreenState extends State<GenerateScreen> {
             const Divider(height: 32),
             Text(t('archive'), style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            ..._archive.map((item) {
-              final url = fileUrl(item.url);
-              return ListTile(
-                  leading: item.kind == 'image'
-                      ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
-                      : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
-                  title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.download),
-                    tooltip: t('download'),
-                    onPressed: () => downloadGeneratedFile(context, url, item.kind),
-                  ),
-                  onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-                );
-            }),
+            // Fixed to ~3 rows tall and independently scrollable, instead of appending every past
+            // generation to this page and growing it taller each time.
+            SizedBox(
+              height: 240,
+              child: Scrollbar(
+                thumbVisibility: true,
+                child: ListView.builder(
+                  itemCount: _archive.length,
+                  itemBuilder: (context, i) {
+                    final item = _archive[i];
+                    final url = fileUrl(item.url);
+                    return ListTile(
+                        leading: item.kind == 'image'
+                            ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
+                            : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
+                        title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.download),
+                          tooltip: t('download'),
+                          onPressed: () => downloadGeneratedFile(context, url, item.kind),
+                        ),
+                        onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                      );
+                  },
+                ),
+              ),
+            ),
           ],
         ],
       ),
