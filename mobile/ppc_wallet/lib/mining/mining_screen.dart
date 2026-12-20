@@ -37,6 +37,8 @@ class _MiningScreenState extends State<MiningScreen> with WidgetsBindingObserver
   String? _startError;
   PoolBalance? _poolBalance;
   Timer? _poolBalancePoll;
+  final List<String> _logLines = [];
+  StreamSubscription<String>? _logSub;
   // Without this, Android freezes/kills the mining subprocess as soon as the screen turns off or
   // the app goes to background (there's a foreground-service+wake-lock keeping it alive, but
   // manufacturers' own aggressive battery managers on top of stock Android can still ignore
@@ -71,6 +73,10 @@ class _MiningScreenState extends State<MiningScreen> with WidgetsBindingObserver
     }));
     _donating = _miner.donating;
     _donateSub = _miner.donateStream.listen((d) => setState(() => _donating = d));
+    _logSub = _miner.logStream.listen((line) => setState(() {
+      _logLines.add(line);
+      if (_logLines.length > 200) _logLines.removeAt(0);
+    }));
     if (_miner.isRunning && !_gotRealSample) _startFakeRamp();
   }
 
@@ -103,6 +109,7 @@ class _MiningScreenState extends State<MiningScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     _hashrateSub?.cancel();
     _donateSub?.cancel();
+    _logSub?.cancel();
     _fakeRampTimer?.cancel();
     _poolBalancePoll?.cancel();
     super.dispose();
@@ -143,7 +150,7 @@ class _MiningScreenState extends State<MiningScreen> with WidgetsBindingObserver
     }
     final level = await _showMinPayoutDialog();
     if (level == null) return; // user cancelled
-    setState(() { _startError = null; });
+    setState(() { _startError = null; _logLines.clear(); });
     try {
       await _miner.start(widget.wallet.addressString);
       setState(() { _hashrate = 0; _gotRealSample = false; });
@@ -364,6 +371,31 @@ class _MiningScreenState extends State<MiningScreen> with WidgetsBindingObserver
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          if (_logLines.isNotEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t('logTitle'), style: const TextStyle(color: Colors.grey)),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      height: 160,
+                      child: ListView.builder(
+                        reverse: true,
+                        itemCount: _logLines.length,
+                        itemBuilder: (context, i) => Text(
+                          _logLines[_logLines.length - 1 - i],
+                          style: const TextStyle(fontFamily: 'monospace', fontSize: 10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const SizedBox(height: 12),
           Text(
             t('miningFooterNote'),

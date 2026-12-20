@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_locale.dart';
 import '../l10n/lang_switcher.dart';
 import '../nft/nft_api.dart';
 import '../nft/nft_screen.dart';
-import '../shop/download_helper.dart';
+import '../shop/archive_list_screen.dart';
 import '../shop/generate_api.dart';
 import '../shop/generate_screen.dart';
 import '../wallet/key_manager.dart';
 import 'account_api.dart';
 import 'login_screen.dart';
+import 'my_nft_gallery_screen.dart';
 import 'subscription_screen.dart';
+
+/// expired/failed NFT orders (the buyer never paid, or the order timed out) have nothing to show
+/// the user -- surfacing them in "My account" just leaves confusing dead rows behind forever.
+List<MyNftOrder> _visibleNfts(List<MyNftOrder> all) =>
+    all.where((o) => o.status != 'expired' && o.status != 'error').toList();
+
+const _nftPreviewCount = 6; // 2 rows x 3 per row
+const _archivePreviewCount = 3;
 
 /// "My account": everything this wallet (and, for the subscription section, this login) has
 /// bought, in one place -- the NFT gallery, every AI-generation result made against this
@@ -78,20 +86,24 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                 children: [
                   Text(t('myAccountNfts'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  if (_nfts == null || _nfts!.isEmpty)
-                    Text(t('myAccountNoNfts'), style: const TextStyle(color: Colors.grey))
-                  else
-                    // Fixed to ~2 rows tall (3 per row) and independently scrollable, instead of a
-                    // shrinkWrap grid that grew this whole page taller with every NFT ever bought.
-                    SizedBox(
-                      height: 220,
-                      child: Scrollbar(
-                        thumbVisibility: true,
-                        child: GridView.count(
+                  Builder(builder: (context) {
+                    final visible = _visibleNfts(_nfts ?? []);
+                    if (visible.isEmpty) {
+                      return Text(t('myAccountNoNfts'), style: const TextStyle(color: Colors.grey));
+                    }
+                    // Only a capped preview (2 rows) renders directly in this page's own scroll --
+                    // no nested scrollable here, so dragging never gets swallowed before it reaches
+                    // "subscription" further down. The rest is one tap away.
+                    final preview = visible.take(_nftPreviewCount).toList();
+                    return Column(
+                      children: [
+                        GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
                           crossAxisCount: 3,
                           mainAxisSpacing: 8,
                           crossAxisSpacing: 8,
-                          children: _nfts!.map((o) => Column(
+                          children: preview.map((o) => Column(
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
@@ -105,8 +117,19 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                             ],
                           )).toList(),
                         ),
-                      ),
-                    ),
+                        if (visible.length > _nftPreviewCount)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => MyNftGalleryScreen(items: visible)),
+                              ),
+                              child: Text('${t('showAll')} (${visible.length})'),
+                            ),
+                          ),
+                      ],
+                    );
+                  }),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
@@ -143,35 +166,22 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                     const SizedBox(height: 8),
                     if (_archive.isEmpty)
                       Text(t('myAccountNoGenerations'), style: const TextStyle(color: Colors.grey))
-                    else
-                      // Fixed to ~3 rows tall and independently scrollable, instead of appending
-                      // every past generation to this page and growing it taller each time.
-                      SizedBox(
-                        height: 240,
-                        child: Scrollbar(
-                          thumbVisibility: true,
-                          child: ListView.builder(
-                            itemCount: _archive.length,
-                            itemBuilder: (context, i) {
-                              final item = _archive[i];
-                              final url = fileUrl(item.url);
-                              return ListTile(
-                                  leading: item.kind == 'image'
-                                      ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
-                                      : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
-                                  title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
-                                  trailing: IconButton(
-                                    icon: const Icon(Icons.download),
-                                    tooltip: t('download'),
-                                    onPressed: () => downloadGeneratedFile(context, url, item.kind),
-                                  ),
-                                  onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-                                );
-                            },
+                    else ...[
+                      // Only a capped preview renders directly in this page's own scroll -- no
+                      // nested scrollable here, so dragging never gets swallowed before it reaches
+                      // "subscription" further down. The rest is one tap away.
+                      ..._archive.take(_archivePreviewCount).map((item) => archiveTile(context, item)),
+                      if (_archive.length > _archivePreviewCount)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => ArchiveListScreen(items: _archive)),
+                            ),
+                            child: Text('${t('showAll')} (${_archive.length})'),
                           ),
                         ),
-                      ),
+                    ],
                   ],
                   const Divider(height: 32),
                   Text(t('myAccountSubscription'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),

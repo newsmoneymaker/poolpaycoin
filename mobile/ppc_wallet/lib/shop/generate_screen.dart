@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_locale.dart';
 import '../l10n/lang_switcher.dart';
+import 'archive_list_screen.dart';
 import 'download_helper.dart';
 import 'generate_api.dart';
+
+const _archivePreviewCount = 3;
 
 /// AI generation (image/video/TTS/music) spent against a redemption code
 /// bought via the Shop tab's credit packages. Video/audio playback is kept
@@ -236,34 +239,19 @@ class _GenerateScreenState extends State<GenerateScreen> {
             const Divider(height: 32),
             Text(t('archive'), style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            // Fixed to ~3 rows tall and independently scrollable, instead of appending every past
-            // generation to this page and growing it taller each time.
-            SizedBox(
-              height: 240,
-              child: Scrollbar(
-                thumbVisibility: true,
-                child: ListView.builder(
-                  itemCount: _archive.length,
-                  itemBuilder: (context, i) {
-                    final item = _archive[i];
-                    final url = fileUrl(item.url);
-                    return ListTile(
-                        leading: item.kind == 'image'
-                            ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
-                            : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
-                        title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.download),
-                          tooltip: t('download'),
-                          onPressed: () => downloadGeneratedFile(context, url, item.kind),
-                        ),
-                        onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-                      );
-                  },
+            // Only a capped preview renders directly in this page's own scroll -- no nested
+            // scrollable here to fight the page's own drag gesture. The rest is one tap away.
+            ..._archive.take(_archivePreviewCount).map((item) => archiveTile(context, item)),
+            if (_archive.length > _archivePreviewCount)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => ArchiveListScreen(items: _archive)),
+                  ),
+                  child: Text('${t('showAll')} (${_archive.length})'),
                 ),
               ),
-            ),
           ],
         ],
       ),

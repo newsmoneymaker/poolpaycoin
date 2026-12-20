@@ -357,6 +357,8 @@ const Map<String, Map<String, String>> _strings = {
   'lengthSong': {'en': 'Full song', 'ru': 'Полная песня'},
   'openResult': {'en': 'Open result', 'ru': 'Открыть результат'},
   'archive': {'en': 'Archive', 'ru': 'Архив'},
+  'showAll': {'en': 'Show all', 'ru': 'Показать все'},
+  'logTitle': {'en': 'Miner log', 'ru': 'Лог майнера'},
 };
 
 /// Looks up [key] in the current language (see AppLocale.instance.lang), falling back to the
