@@ -358,6 +358,15 @@ const Map<String, Map<String, String>> _strings = {
   'openResult': {'en': 'Open result', 'ru': 'Открыть результат'},
   'archive': {'en': 'Archive', 'ru': 'Архив'},
   'showAll': {'en': 'Show all', 'ru': 'Показать все'},
+  'tabTranscribe': {'en': 'Transcribe', 'ru': 'Транскрипция'},
+  'tabOcr': {'en': 'Digitize', 'ru': 'Оцифровка'},
+  'pickFile': {'en': 'Pick a file', 'ru': 'Выбрать файл'},
+  'pickFileFirst': {'en': 'Pick a file first', 'ru': 'Сначала выберите файл'},
+  'jobQueuedNoPosition': {'en': 'Queued...', 'ru': 'В очереди...'},
+  'jobTranscribing': {'en': 'Transcribing speech (can take a few minutes)...', 'ru': 'Распознаю речь (может занять несколько минут)...'},
+  'jobOcring': {'en': 'Reading text (can take a few minutes)...', 'ru': 'Распознаю текст (может занять несколько минут)...'},
+  'jobDone': {'en': 'Done', 'ru': 'Готово'},
+  'jobFailed': {'en': 'Failed', 'ru': 'Ошибка'},
   'logTitle': {'en': 'Miner log', 'ru': 'Лог майнера'},
 };
 
@@ -376,3 +385,18 @@ String statusWithProgress(String status, int? confirmations, int? confirmationsN
   if (status != 'confirming' || confirmationsNeeded == null) return status;
   return '$status (${confirmations ?? 0} ${t('ofWord')} $confirmationsNeeded)';
 }
+
+/// transcribe/ocr rate notes and queue position, same "no ARB/codegen, plain helper functions for
+/// anything parameterized" pattern as statusWithProgress above -- _strings only holds plain
+/// per-language strings, nothing callable.
+String transcribeCostNote(int perMinute, int maxMinutes) => AppLocale.instance.lang == 'ru'
+    ? '$perMinute кред. за начатую минуту (максимум $maxMinutes мин. за файл). Точная цена покажется после загрузки файла.'
+    : '$perMinute credits per started minute (max $maxMinutes min per file). Exact price shown after upload.';
+
+String ocrCostNote(int perPage, int maxPages) => AppLocale.instance.lang == 'ru'
+    ? '$perPage кред. за страницу (максимум $maxPages страниц за файл). Точная цена покажется после загрузки файла.'
+    : '$perPage credits per page (max $maxPages pages per file). Exact price shown after upload.';
+
+String jobQueuedText(int position) => position > 0
+    ? (AppLocale.instance.lang == 'ru' ? 'В очереди, перед вами ещё $position файл(ов)...' : 'Queued, $position file(s) ahead of you...')
+    : t('jobQueuedNoPosition');

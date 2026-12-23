@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.4.0+6
+version: 1.5.0+8
 
 environment:
   sdk: ^3.6.0
@@ -44,7 +44,9 @@ dependencies:
   path_provider: ^2.1.5
   shared_preferences: ^2.3.3
   flutter_local_notifications: ^18.0.1
+  package_info_plus: ^8.1.1
   mobile_scanner: ^5.2.3 # 6.x's camera-core needs AGP >=8.6.0; this project is still on AGP 8.1.0
+  file_picker: ^8.1.6 # transcribe/ocr file upload (2026-12-23), picks any real file off-device
 
 dev_dependencies:
   flutter_test:

@@ -28,8 +28,15 @@ Widget archiveTile(BuildContext context, ArchiveItem item) {
   return ListTile(
     leading: item.kind == 'image'
         ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
-        : Icon(item.kind == 'video' ? Icons.movie : Icons.audiotrack),
-    title: Text(item.prompt, maxLines: 1, overflow: TextOverflow.ellipsis),
+        : Icon(item.kind == 'video'
+            ? Icons.movie
+            : (item.kind == 'transcribe' || item.kind == 'ocr') ? Icons.description : Icons.audiotrack),
+    title: Text(
+      item.kind == 'transcribe' ? '${item.durationSec ?? 0}s'
+          : item.kind == 'ocr' ? '${item.pageCount ?? 0}pg'
+          : item.prompt,
+      maxLines: 1, overflow: TextOverflow.ellipsis,
+    ),
     subtitle: Text('${item.kind} - ${item.at.toLocal()}'.split('.').first),
     trailing: IconButton(
       icon: const Icon(Icons.download),

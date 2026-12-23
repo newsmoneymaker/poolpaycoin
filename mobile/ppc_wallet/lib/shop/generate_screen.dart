@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_locale.dart';
@@ -5,6 +7,8 @@ import '../l10n/lang_switcher.dart';
 import 'archive_list_screen.dart';
 import 'download_helper.dart';
 import 'generate_api.dart';
+
+const _transcribeExtensions = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'mp4', 'mov', 'mkv', 'avi', 'webm'];
 
 const _archivePreviewCount = 3;
 
@@ -36,6 +40,18 @@ class _GenerateScreenState extends State<GenerateScreen> {
   bool _busy = false;
   String? _lastResultUrl;
   String? _error;
+
+  // transcribe/ocr: upload + background job, unlike the other kinds' one-shot request/response.
+  String? _pickedFilePath;
+  String? _pickedFileName;
+  RemoteJobStatus? _jobStatus;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -78,6 +94,7 @@ class _GenerateScreenState extends State<GenerateScreen> {
   }
 
   Future<void> _generate() async {
+    if (_kind == 'transcribe' || _kind == 'ocr') return _uploadAndPoll();
     final code = _codeController.text.trim().toUpperCase();
     final prompt = _promptController.text.trim();
     if (code.isEmpty || prompt.isEmpty) {
@@ -101,6 +118,69 @@ class _GenerateScreenState extends State<GenerateScreen> {
       setState(() { _error = e.toString(); });
     } finally {
       if (mounted) setState(() { _busy = false; });
+    }
+  }
+
+  Future<void> _pickFile() async {
+    final allowed = _kind == 'ocr' ? (_costs?.ocrFormats ?? ['pdf', 'djvu', 'jpg', 'jpeg', 'png']) : _transcribeExtensions;
+    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: allowed);
+    final picked = result?.files.single;
+    if (picked?.path == null) return;
+    setState(() {
+      _pickedFilePath = picked!.path;
+      _pickedFileName = picked.name;
+      _jobStatus = null;
+      _lastResultUrl = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _uploadAndPoll() async {
+    final code = _codeController.text.trim().toUpperCase();
+    if (code.isEmpty || _pickedFilePath == null) {
+      setState(() { _error = t(_pickedFilePath == null ? 'pickFileFirst' : 'enterCodeAndPrompt'); });
+      return;
+    }
+    final ext = _pickedFileName!.split('.').last.toLowerCase();
+    setState(() { _busy = true; _error = null; _lastResultUrl = null; _jobStatus = null; });
+    try {
+      final upload = _kind == 'ocr'
+          ? await GenerateApi.uploadOcr(code: code, filePath: _pickedFilePath!, ext: ext)
+          : await GenerateApi.uploadTranscribe(code: code, filePath: _pickedFilePath!, ext: ext);
+      await _pollJob(upload.jobId);
+    } catch (e) {
+      setState(() { _error = e.toString(); });
+    } finally {
+      if (mounted) setState(() { _busy = false; });
+    }
+  }
+
+  Future<void> _pollJob(String jobId) async {
+    while (!_disposed) {
+      final status = _kind == 'ocr' ? await GenerateApi.ocrStatus(jobId) : await GenerateApi.transcribeStatus(jobId);
+      if (_disposed) return;
+      setState(() { _jobStatus = status; });
+      if (status.isFinal) {
+        if (status.status == 'done' && status.url != null) {
+          setState(() { _lastResultUrl = fileUrl(status.url!); });
+          await _checkCode(); // refresh balance + archive
+        } else if (status.error != null) {
+          setState(() { _error = status.error; });
+        }
+        return;
+      }
+      await Future.delayed(const Duration(seconds: 4));
+    }
+  }
+
+  String _jobStatusText() {
+    final s = _jobStatus!;
+    switch (s.status) {
+      case 'queued': return jobQueuedText(s.position ?? 0);
+      case 'processing': return _kind == 'ocr' ? t('jobOcring') : t('jobTranscribing');
+      case 'done': return '${t('jobDone')} (${s.cost} ${t('credits')})';
+      case 'failed': return s.error ?? t('jobFailed');
+      default: return s.status;
     }
   }
 
@@ -135,16 +215,35 @@ class _GenerateScreenState extends State<GenerateScreen> {
               ButtonSegment(value: 'video', label: Text(t('tabVideo'))),
               ButtonSegment(value: 'tts', label: Text(t('tabTts'))),
               ButtonSegment(value: 'music', label: Text(t('tabMusic'))),
+              ButtonSegment(value: 'transcribe', label: Text(t('tabTranscribe'))),
+              ButtonSegment(value: 'ocr', label: Text(t('tabOcr'))),
             ],
             selected: {_kind},
-            onSelectionChanged: (s) => setState(() { _kind = s.first; }),
+            onSelectionChanged: (s) => setState(() {
+              _kind = s.first;
+              _pickedFilePath = null; _pickedFileName = null; _jobStatus = null; _lastResultUrl = null; _error = null;
+            }),
           ),
           const SizedBox(height: 16),
-          TextField(
-            controller: _promptController,
-            decoration: InputDecoration(labelText: _kind == 'tts' ? t('textToSpeak') : t('prompt'), border: const OutlineInputBorder()),
-            maxLines: 3,
-          ),
+          if (_kind == 'transcribe' || _kind == 'ocr') ...[
+            OutlinedButton.icon(
+              onPressed: _pickFile,
+              icon: const Icon(Icons.attach_file),
+              label: Text(_pickedFileName ?? t('pickFile')),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _kind == 'transcribe'
+                  ? transcribeCostNote(_costs?.transcribePerMinute ?? 2, _costs?.transcribeMaxMinutes ?? 180)
+                  : ocrCostNote(_costs?.ocrPerPage ?? 1, _costs?.ocrMaxPages ?? 200),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.outline),
+            ),
+          ] else
+            TextField(
+              controller: _promptController,
+              decoration: InputDecoration(labelText: _kind == 'tts' ? t('textToSpeak') : t('prompt'), border: const OutlineInputBorder()),
+              maxLines: 3,
+            ),
           const SizedBox(height: 12),
           if (_kind == 'image')
             SwitchListTile(
@@ -183,27 +282,44 @@ class _GenerateScreenState extends State<GenerateScreen> {
               onChanged: (v) => setState(() { _musicLength = v!; }),
             ),
           const SizedBox(height: 12),
-          Card(
-            color: Theme.of(context).colorScheme.secondaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _costs != null
-                          ? '${t('generationCost')}: ${_costs!.forKind(_kind, resolution: _resolution, length: _musicLength)} ${t('credits')}'
-                            '${_balance != null ? ' (${t('yourBalanceCredits')}: ${_balance!.balance})' : ''}'
-                          : t('generationCostLoading'),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+          if (!(_kind == 'transcribe' || _kind == 'ocr'))
+            Card(
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _costs != null
+                            ? '${t('generationCost')}: ${_costs!.forKind(_kind, resolution: _resolution, length: _musicLength)} ${t('credits')}'
+                              '${_balance != null ? ' (${t('yourBalanceCredits')}: ${_balance!.balance})' : ''}'
+                            : t('generationCostLoading'),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
+          if (_kind == 'transcribe' || _kind == 'ocr') ...[
+            if (_jobStatus != null)
+              Card(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      if (!_jobStatus!.isFinal) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      if (!_jobStatus!.isFinal) const SizedBox(width: 10),
+                      Expanded(child: Text(_jobStatusText(), style: const TextStyle(fontWeight: FontWeight.bold))),
+                    ],
+                  ),
+                ),
+              ),
+          ],
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _generate,

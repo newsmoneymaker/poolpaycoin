@@ -34,8 +34,8 @@ android {
         applicationId = "com.poolpay.ppc_wallet"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = 23 // flutter_secure_storage requires >= 23
-        targetSdk = flutter.targetSdkVersion
+        minSdk = 24 // Google Play requires >= 24 for Play App Signing; flutter_secure_storage itself only needs >= 23
+        targetSdk = 36 // Google Play requires >= 36; flutter.targetSdkVersion (35) is behind the Flutter SDK's own bundled default
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 

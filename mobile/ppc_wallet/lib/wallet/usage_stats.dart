@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _installIdKey = 'ppc_wallet_install_id';
@@ -19,13 +20,14 @@ Future<void> pingUsageStats() async {
       installId = List.generate(32, (_) => rand.nextInt(16).toRadixString(16)).join();
       await prefs.setString(_installIdKey, installId);
     }
+    final packageInfo = await PackageInfo.fromPlatform();
     await http.post(
       Uri.parse('https://ppc.pool-pay.com/wallet-api/stats/ping'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'installId': installId,
         'platform': defaultTargetPlatform.name,
-        'appVersion': '0.1.0',
+        'appVersion': '${packageInfo.version}+${packageInfo.buildNumber}',
       }),
     ).timeout(const Duration(seconds: 10));
   } catch (_) {
