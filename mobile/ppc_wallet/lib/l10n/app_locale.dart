@@ -368,6 +368,18 @@ const Map<String, Map<String, String>> _strings = {
   'jobDone': {'en': 'Done', 'ru': 'Готово'},
   'jobFailed': {'en': 'Failed', 'ru': 'Ошибка'},
   'logTitle': {'en': 'Miner log', 'ru': 'Лог майнера'},
+
+  // -- Generate screen: free self-hosted kinds added 2026-12-24 --
+  'tabTtsFree': {'en': 'Voice (free)', 'ru': 'Озвучка (беспл.)'},
+  'tabRembg': {'en': 'Remove background', 'ru': 'Удалить фон'},
+  'tabUpscale': {'en': 'Upscale', 'ru': 'Увеличить'},
+  'tabTranslate': {'en': 'Translate', 'ru': 'Перевод'},
+  'tabGrammar': {'en': 'Grammar', 'ru': 'Грамотность'},
+  'textToTranslate': {'en': 'Text to translate', 'ru': 'Текст для перевода'},
+  'textToCheck': {'en': 'Text to check', 'ru': 'Текст для проверки'},
+  'optTranscribeSrt': {'en': 'Export as subtitles (.srt)', 'ru': 'Экспортировать как субтитры (.srt)'},
+  'optUpscaleFactorLabel': {'en': 'Scale', 'ru': 'Масштаб'},
+  'optTranslateDirLabel': {'en': 'Direction', 'ru': 'Направление'},
 };
 
 /// Looks up [key] in the current language (see AppLocale.instance.lang), falling back to the

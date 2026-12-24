@@ -26,11 +26,13 @@ class ArchiveListScreen extends StatelessWidget {
 Widget archiveTile(BuildContext context, ArchiveItem item) {
   final url = fileUrl(item.url);
   return ListTile(
-    leading: item.kind == 'image'
+    leading: (item.kind == 'image' || item.kind == 'rembg' || item.kind == 'upscale')
         ? SizedBox(width: 48, height: 48, child: Image.network(url, fit: BoxFit.cover))
         : Icon(item.kind == 'video'
             ? Icons.movie
-            : (item.kind == 'transcribe' || item.kind == 'ocr') ? Icons.description : Icons.audiotrack),
+            : (item.kind == 'transcribe' || item.kind == 'ocr' || item.kind == 'translate' || item.kind == 'grammar')
+                ? Icons.description
+                : Icons.audiotrack),
     title: Text(
       item.kind == 'transcribe' ? '${item.durationSec ?? 0}s'
           : item.kind == 'ocr' ? '${item.pageCount ?? 0}pg'
